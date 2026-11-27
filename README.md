@@ -1,10 +1,10 @@
-# headband-plugins
+# th-agent-dev-toolbox
 
 Claude Code plugin marketplace.
 
 ```
-/plugin marketplace add TonyHeadband/headband-plugins
-/plugin install orca-env@headband-plugins
+/plugin marketplace add TonyHeadband/th-agent-dev-toolbox
+/plugin install orca-env@th-agent-dev-toolbox
 ```
 
 ## Plugins
