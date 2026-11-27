@@ -1,0 +1,11 @@
+{
+  "name": "headband-plugins",
+  "owner": { "name": "TonyHeadband" },
+  "plugins": [
+    {
+      "name": "orca-env",
+      "source": "./plugins/orca-env",
+      "description": "Orca conventions that load only when a session runs inside Orca: CLI resolution, worktrees, worker vs subagent routing, per-role model choice."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "orca-env",
+  "version": "0.1.0",
+  "description": "Orca conventions that load only when a session runs inside Orca.",
+  "license": "MIT"
+}
