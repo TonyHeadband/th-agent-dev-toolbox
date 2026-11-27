@@ -1,6 +1,6 @@
 {
   "name": "th-agent-dev-toolbox",
-  "owner": { "name": "TonyHeadband" },
+  "owner": { "name": "Tony Headband" },
   "plugins": [
     {
       "name": "orca-env",
