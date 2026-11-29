@@ -97,7 +97,7 @@ GLM follows short, literal briefs best and drops asks buried in prose: keep
 each required output a checklist line.
 
 ```text
-Windshift: GID-<n> — <title>
+Windshift: <task key> — <title>
 Goal: <one or two sentences: the outcome, and why>
 Context: <what exists today; files and docs to read first>
 Change: <what to build, concretely; fixed names and interfaces>
@@ -115,7 +115,7 @@ instead of guessing.
 ```
 
 The worker sees the brief and the repo, nothing else. Name the project's own
-test commands and skills (for example a repo's `tools/run_gut.sh --quick`).
+test commands and skills, from its README, CLAUDE.md or `.claude/skills`.
 
 ## Windshift
 
@@ -125,11 +125,11 @@ Field names are in `GET /openapi.json` (no auth).
 
 | Step | Call |
 |---|---|
-| Find the workspace | `GET /workspaces` (guild-idle: id 2, key `GID`) |
+| Find the workspace | `GET /workspaces`; match the repo by name or description |
 | Find the Story | `GET /search/items?q=<words>` or `GET /items?workspace_id=<id>` |
-| Item type ids | `GET /item-types` (GID: Task is 4; look it up elsewhere) |
-| Create a Task | `POST /items` `{"workspace_id":<id>,"item_type_id":4,"parent_id":<story id>,"status_id":1,"title":"…","description":"<brief summary>"}` |
-| Status | `POST /items/{id}/transition` `{"to_status_id":<n>}`; ids from `GET /workspaces/{id}/statuses` (GID: Open 1, In Progress 2, Done 3) |
+| Item type ids | `GET /item-types`; use the Task type's id |
+| Create a Task | `POST /items` `{"workspace_id":<id>,"item_type_id":<task type>,"parent_id":<story id>,"status_id":<open>,"title":"…","description":"<brief summary>"}` |
+| Status | `POST /items/{id}/transition` `{"to_status_id":<n>}`; ids from `GET /workspaces/{id}/statuses` (Open, In Progress, Done) |
 | Comment | `POST /items/{id}/comments` `{"content":"…"}` |
 
 ## Troubleshooting
