@@ -25,6 +25,7 @@ Applies only inside Orca. Confirm with `[ -n "$ORCA_CLI_COMMAND" ]` if unsure. I
 | Worktrees, terminals, hand-off with nothing expected back, Orca browser | `orca-cli` |
 | Workers whose results come back to you, supervision, task DAGs, fan-out | `orchestration` |
 | Searches, reads, research | Your own subagents, no Orca worker |
+| Big work the user hands to the crew: Claude plans and reviews, OpenCode GLM builds (opt-in only) | `crew` |
 
 ## Worktrees
 

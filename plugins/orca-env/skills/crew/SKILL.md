@@ -1,0 +1,142 @@
+---
+name: crew
+description: >-
+  Run big or multi-phase work as a crew inside Orca: Claude plans, keeps
+  Windshift, writes briefs and reviews; OpenCode workers on GLM build. Use
+  only when the user opts in ("run this with the crew", "use the crew",
+  "crew mode"). Small changes and anything the user did not hand to the crew
+  stay direct, with normal `orca-env` routing.
+---
+
+# Crew
+
+A small team, not one mind doing everything. You are the coordinator: PM,
+brief-writer and reviewer. OpenCode workers on GLM implement. Everything you
+know reaches a worker only through the brief, so the brief is the job.
+
+Load `orchestration` for command detail; this skill decides who does what.
+
+## When it runs
+
+- Only when the user opts in. Otherwise work as usual.
+- Inside a crew run, a small request ("fix this typo") is still the user's
+  call: ask whether it joins the crew (a brief, a Task under the same Story)
+  or is done directly. Directly means outside the crew: normal `orca-env`
+  work, no Windshift Task.
+- The repo needs a Windshift workspace. Check `GET /workspaces` first; if none
+  matches, ask the user: they create one, or the crew runs untracked (brief
+  header `Windshift: none`, Close reports to the user only).
+
+## Roles
+
+| Role | Who | Does |
+|---|---|---|
+| Coordinator | you, the user's chat | Plans with the user, owns Windshift, writes briefs, dispatches, reviews, reports |
+| Implementer | `opencode` worker, `zai-coding-plan/glm-5.3-flash` | Builds one brief in its own worktree, runs the checks, commits, `worker_done` |
+| Implementer (heavy) | `opencode` worker, `zai-coding-plan/glm-5.3` | Same, for harder tasks (see escalation) |
+| Reviewer | Agent subagent, `model: opus` | Reads brief + diff cold, returns findings; you decide |
+
+Never write the product code yourself, even when it would be faster: fixes go
+back to the worker. Only Claude reads or writes Windshift; workers never do.
+
+## Flow per task
+
+1. **Plan.** Agree the work with the user (brainstorm / plan as usual) and cut
+   it into tasks that each fit one brief.
+2. **Track.** Windshift hierarchy is Initiative → Epic → Story → Task. Use the
+   work's Story (existing, or created with the user) and create one Task per
+   brief under it, status Open. See Windshift below.
+3. **Brief.** Write it to a file with the template below.
+4. **Dispatch.** One command per task, independent tasks together (≤4):
+
+   ```text
+   $ORCA_CLI_COMMAND orchestration worker-start --environment local \
+     --agent opencode --model zai-coding-plan/glm-5.3-flash \
+     --worktree new-child --base-branch main --name <short-name> \
+     --spec-file <brief>
+   ```
+
+   `--worktree current` means your chat's Orca workspace, not your shell's
+   cwd; use `new-child` so each task gets its own branch. Pass
+   `--base-branch main` (or the branch the work builds on): without it Orca
+   bases the worktree on `origin/main`, which can lag local `main`. Move the Task to In
+   Progress and comment the dispatch id and branch. End your turn.
+5. **Answer.** A worker `ask` is answered from the brief with
+   `orchestration reply`. If the brief doesn't settle it, ask the user; never
+   invent scope. Add the answer to the brief file and comment it on the Task,
+   so the reviewer sees it.
+6. **Review.** On `worker_done`, dispatch the reviewer with the brief, the
+   worker's report and `git -C <worktree> diff <base>...HEAD`, not your own
+   opinion of it. Send findings that hold up back with
+   `orchestration send --to dispatch:<id>`.
+7. **Close.** Clean review: comment on the Task (what changed, commits,
+   evidence, follow-ups) and tell the user the branch is ready. Move the Task
+   to Done when you merge it or the user says it is merged; the Story goes to
+   Done with its last Task. Merge only when the user asks; never push unless
+   the user asks.
+
+## Model choice and escalation
+
+- Default `glm-5.3-flash`.
+- Start on `glm-5.3` when the task touches more than ~3 files, crosses
+  modules, or needs a design call the brief can't fully pin down.
+- A failure is a review whose findings you send back. Flash gets one fix
+  round; if the fix fails review too (two failures), start a fresh `glm-5.3`
+  worker from the same base with the brief plus all findings. Leave the flash
+  branch for comparison, and comment the escalation on the Task.
+- `glm-5.3` fails review twice: stop and bring it to the user. Do not take
+  over the implementation.
+
+## Brief template
+
+GLM follows short, literal briefs best and drops asks buried in prose: keep
+each required output a checklist line.
+
+```text
+Windshift: GID-<n> — <title>
+Goal: <one or two sentences: the outcome, and why>
+Context: <what exists today; files and docs to read first>
+Change: <what to build, concretely; fixed names and interfaces>
+May edit: <paths>
+Must not touch: <paths>
+Constraints: <project rules that bite here: naming, patterns, no new deps>
+Done when:
+- <command> → <what passing looks like>
+Deliver (all of these, in worker_done):
+- [ ] commits on this branch, message says why
+- [ ] commit hashes
+- [ ] output of each Done-when command
+Rules: do not push; do not touch Windshift; if the brief is ambiguous, `ask`
+instead of guessing.
+```
+
+The worker sees the brief and the repo, nothing else. Name the project's own
+test commands and skills (for example a repo's `tools/run_gut.sh --quick`).
+
+## Windshift
+
+REST base `https://windshift.proxima-station.com/rest/api/v1` with
+`Authorization: Bearer $CLAUDE_WINDSHIFT_TOKEN`, or the `windshift` MCP tools.
+Field names are in `GET /openapi.json` (no auth).
+
+| Step | Call |
+|---|---|
+| Find the workspace | `GET /workspaces` (guild-idle: id 2, key `GID`) |
+| Find the Story | `GET /search?q=<words>` or `GET /items?workspace_id=<id>` |
+| Item type ids | `GET /item-types` (Task is 4 here) |
+| Create a Task | `POST /items` `{"workspace_id":<id>,"item_type_id":4,"parent_id":<story id>,"title":"…","description":"<brief summary>"}` |
+| Status | `POST /items/{id}/transition` `{"to_status_id":<n>}`; ids from `GET /workspaces/{id}/statuses` (GID: Open 1, In Progress 2, Done 3) |
+| Comment | `POST /items/{id}/comments` `{"content":"…"}` |
+
+## Troubleshooting
+
+- Worker ends without `worker_done` and its output shows an auth error (Z.AI
+  answers 身份验证失败): Orca runs OpenCode under its own managed account
+  (`~/.config/orca/managed-data-accounts/opencode/`) with its own credentials.
+  Tell the user its Z.AI key is stale; after it is fixed, `send` the worker a
+  retry.
+- Windshift answers 401: the token the MCP or curl sends is stale. The MCP
+  header should read `${CLAUDE_WINDSHIFT_TOKEN}`, and a chat started before a
+  token change keeps the old one until it restarts; use REST meanwhile.
+- `worker-start` failed: don't rerun it; follow `orchestration`'s recovery
+  reference.
