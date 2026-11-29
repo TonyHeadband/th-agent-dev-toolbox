@@ -47,19 +47,23 @@ back to the worker. Only Claude reads or writes Windshift; workers never do.
    work's Story (existing, or created with the user) and create one Task per
    brief under it, status Open. See Windshift below.
 3. **Brief.** Write it to a file with the template below.
-4. **Dispatch.** One command per task, independent tasks together (≤4):
+4. **Dispatch.** Two commands per task; start independent tasks together
+   (≤4). Orca refuses `--model` for OpenCode on `--worktree new-child`, so
+   create the worktree first, then start the worker in it:
 
    ```text
+   $ORCA_CLI_COMMAND worktree create --name <short-name> \
+     --parent-worktree current --base-branch main --json
    $ORCA_CLI_COMMAND orchestration worker-start --environment local \
      --agent opencode --model zai-coding-plan/glm-5.3-flash \
-     --worktree new-child --base-branch main --name <short-name> \
-     --spec-file <brief>
+     --worktree name:<short-name> --spec-file <absolute brief path>
    ```
 
-   `--worktree current` means your chat's Orca workspace, not your shell's
-   cwd; use `new-child` so each task gets its own branch. Pass
-   `--base-branch main` (or the branch the work builds on): without it Orca
-   bases the worktree on `origin/main`, which can lag local `main`. Move the Task to In
+   Each task gets its own worktree and branch. Run `worktree create` from the
+   repo the work is in: its `current` is your shell's worktree, while
+   `worker-start --worktree current` would mean your chat's Orca workspace.
+   Pass `--base-branch main` (or the branch the work builds on): without it
+   Orca bases the worktree on `origin/main`, which can lag local `main`. Move the Task to In
    Progress and comment the dispatch id and branch. End your turn.
 5. **Answer.** A worker `ask` is answered from the brief with
    `orchestration reply`. If the brief doesn't settle it, ask the user; never
@@ -82,7 +86,7 @@ back to the worker. Only Claude reads or writes Windshift; workers never do.
   modules, or needs a design call the brief can't fully pin down.
 - A failure is a review whose findings you send back. Flash gets one fix
   round; if the fix fails review too (two failures), start a fresh `glm-5.3`
-  worker from the same base with the brief plus all findings. Leave the flash
+  worker in a new worktree from the same base with the brief plus all findings. Leave the flash
   branch for comparison, and comment the escalation on the Task.
 - `glm-5.3` fails review twice: stop and bring it to the user. Do not take
   over the implementation.
@@ -122,9 +126,9 @@ Field names are in `GET /openapi.json` (no auth).
 | Step | Call |
 |---|---|
 | Find the workspace | `GET /workspaces` (guild-idle: id 2, key `GID`) |
-| Find the Story | `GET /search?q=<words>` or `GET /items?workspace_id=<id>` |
-| Item type ids | `GET /item-types` (Task is 4 here) |
-| Create a Task | `POST /items` `{"workspace_id":<id>,"item_type_id":4,"parent_id":<story id>,"title":"…","description":"<brief summary>"}` |
+| Find the Story | `GET /search/items?q=<words>` or `GET /items?workspace_id=<id>` |
+| Item type ids | `GET /item-types` (GID: Task is 4; look it up elsewhere) |
+| Create a Task | `POST /items` `{"workspace_id":<id>,"item_type_id":4,"parent_id":<story id>,"status_id":1,"title":"…","description":"<brief summary>"}` |
 | Status | `POST /items/{id}/transition` `{"to_status_id":<n>}`; ids from `GET /workspaces/{id}/statuses` (GID: Open 1, In Progress 2, Done 3) |
 | Comment | `POST /items/{id}/comments` `{"content":"…"}` |
 
@@ -133,8 +137,9 @@ Field names are in `GET /openapi.json` (no auth).
 - Worker ends without `worker_done` and its output shows an auth error (Z.AI
   answers 身份验证失败): Orca runs OpenCode under its own managed account
   (`~/.config/orca/managed-data-accounts/opencode/`) with its own credentials.
-  Tell the user its Z.AI key is stale; after it is fixed, `send` the worker a
-  retry.
+  Tell the user its Z.AI key is stale. After it is fixed, check
+  `worker-show`: a live worker gets a retry by `send`; an exited one follows
+  `orchestration`'s recovery reference.
 - Windshift answers 401: the token the MCP or curl sends is stale. The MCP
   header should read `${CLAUDE_WINDSHIFT_TOKEN}`, and a chat started before a
   token change keeps the old one until it restarts; use REST meanwhile.
