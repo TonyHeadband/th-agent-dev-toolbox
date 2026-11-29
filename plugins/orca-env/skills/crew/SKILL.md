@@ -69,10 +69,10 @@ back to the worker. Only Claude reads or writes Windshift; workers never do.
    `orchestration reply`. If the brief doesn't settle it, ask the user; never
    invent scope. Add the answer to the brief file and comment it on the Task,
    so the reviewer sees it.
-6. **Review.** On `worker_done`, dispatch the reviewer with the brief, the
-   worker's report and `git -C <worktree> diff <base>...HEAD`, not your own
-   opinion of it. Send findings that hold up back with
-   `orchestration send --to dispatch:<id>`.
+6. **Review.** On `worker_done`, dispatch the reviewer with the prompt below:
+   the brief, the worker's report and the diff, not your own opinion of it.
+   Re-run one fast Done-when check yourself. Send findings that hold up back,
+   all in one message, with `orchestration send --to dispatch:<id>`.
 7. **Close.** Clean review: comment on the Task (what changed, commits,
    evidence, follow-ups) and tell the user the branch is ready. Move the Task
    to Done when you merge it or the user says it is merged; the Story goes to
@@ -100,6 +100,8 @@ each required output a checklist line.
 Windshift: <task key> — <title>
 Goal: <one or two sentences: the outcome, and why>
 Context: <what exists today; files and docs to read first>
+Setup: <what a fresh worktree lacks before checks pass: git-ignored links or
+  assets, imports, env; from the repo's docs. "none" if nothing>
 Change: <what to build, concretely; fixed names and interfaces>
 May edit: <paths>
 Must not touch: <paths>
@@ -116,6 +118,32 @@ instead of guessing.
 
 The worker sees the brief and the repo, nothing else. Name the project's own
 test commands and skills, from its README, CLAUDE.md or `.claude/skills`.
+
+## Reviewer prompt
+
+Write the diff to a file (`git -C <worktree> diff <base>...HEAD > <file>`) and
+dispatch an Agent subagent with `model: opus`:
+
+```text
+You are the reviewer on a small team. An implementer was given a brief and
+produced commits. Review cold; read-only, do not edit or commit.
+Brief: <path>   Diff: <path>   Worktree: <path> (branch <b>, base <sha>)
+Implementer's report: <worker_done text>
+You may run the brief's fast Done-when commands from the worktree, and the
+reproduce command (if any) against the base to confirm a new test would fail.
+Check:
+- correctness, and behaviour unchanged outside the brief's goal
+- brief compliance: only May-edit paths, Must-not-touch untouched
+- style matches the surrounding files
+- tests: would they catch the regression; no false pass on a crash
+- the report's claims match the diff
+Report Critical / Important / Minor, each with file:line and a one-line fix,
+then a verdict: ACCEPT or SEND BACK. Under 350 words.
+```
+
+Grade findings by what a user of the change would get, not by the reviewer's
+label. Critical or Important means send back. Send back Minors that are cheap
+and real in the same round; drop the rest with a one-line reason on the Task.
 
 ## Windshift
 
