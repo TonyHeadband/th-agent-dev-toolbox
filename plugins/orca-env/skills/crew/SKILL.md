@@ -78,6 +78,9 @@ back to the worker. Only Claude reads or writes Windshift; workers never do.
    to Done when you merge it or the user says it is merged; the Story goes to
    Done with its last Task. Merge only when the user asks; never push unless
    the user asks.
+8. **Clean up.** Once branches are merged and the user asks to clean up:
+   `crew-cleanup` (Tasks to Done, follow-ups filed, merged worktrees and
+   branches removed).
 
 ## Model choice and escalation
 
